@@ -23,6 +23,11 @@ if [ "$CURRENT_BYTES" -lt "$MODEL_BYTES" ]; then
 else
   echo "Model file is already present; keeping existing file."
 fi
+ACTUAL_BYTES=$(stat -c%s "$MODEL" 2>/dev/null || wc -c < "$MODEL")
+if [ "$ACTUAL_BYTES" -lt 1500000000 ]; then
+  echo "Model download is incomplete ($ACTUAL_BYTES bytes). Re-run this script to resume."
+  exit 1
+fi
 
 if [ ! -d "$SRC_DIR/.git" ]; then
   git clone --recursive https://github.com/leejet/stable-diffusion.cpp "$SRC_DIR"
