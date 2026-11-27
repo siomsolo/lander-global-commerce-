@@ -12,7 +12,7 @@ echo "This builds a CPU-first local image server. Keep the phone cool and connec
 mkdir -p "$MODEL_DIR"
 
 pkg update -y
-pkg install -y git cmake ninja clang make curl
+pkg install -y git cmake ninja clang make curl python
 
 MODEL_BYTES=1630000000
 CURRENT_BYTES=0
