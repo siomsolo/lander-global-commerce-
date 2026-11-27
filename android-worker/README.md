@@ -1,74 +1,65 @@
-# Lander — local Android image engine (experimental)
+# Lander — local Android image engine (first-image test)
 
-This folder prepares an Android phone as a **local image-generation worker** for Lander. It does not use Gemini, Groq, OpenAI or a paid inference API.
+This is the first device-side milestone: download and verify the image model, compile the local engine, then generate one image directly on the Android phone. We deliberately do **not** build the public Cloudflare interface or remote job bridge until this first image works.
 
-## Selected engine and model
+## Selected model
 
-- Engine: [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), which includes a local HTTP server and OpenAI-compatible image endpoints.
-- Runtime: Termux on Android, CPU-first. No root access is needed.
-- Model: [TokForge DreamShaper-7 + LCM, Q4_0](https://huggingface.co/darkmaniac7/TokForge-DreamShaper-LCM-GGUF-q4).
-- Model file: `dreamshaper-7-lcm-q4_0.gguf`, approximately 1.63 GB. The model card describes it as a self-contained SD 1.5 GGUF with CLIP, LCM-fused UNet and VAE, specifically quantized for the 6 GB device tier.
-- Suggested starting settings: LCM sampler, LCM scheduler, 6 steps, CFG 1.5, 512×512. Lower resolution (384×384) can be used if memory or heat is an issue.
+- Model: [TokForge DreamShaper-7 + LCM GGUF Q4_0](https://huggingface.co/darkmaniac7/TokForge-DreamShaper-LCM-GGUF-q4)
+- Exact file: `dreamshaper-7-lcm-q4_0.gguf`
+- Exact size: 1,625,041,920 bytes (~1.63 GB)
+- SHA-256: `8b080d29432a3185936585971cca09236eea3a018161dd0af11b6f59b5dc4dfb`
+- License: CreativeML Open RAIL-M. Review its restrictions before commercial use.
+- Model card's recommended starting settings: LCM sampler, LCM scheduler, 6 steps, CFG 1.5, 512×512; 256/384 presets are also supported.
 
-The model is under CreativeML Open RAIL-M. Commercial use is possible subject to the license's use restrictions. Read the license and model card before using outputs commercially. The model may alter small product details, logos and text: for product photography, use image-to-image conservatively and always inspect the result before publishing.
+This is a single-file SD 1.5 GGUF containing CLIP, LCM-fused UNet and VAE. It is specifically quantized for a 6GB-tier device, but actual speed, memory use and thermal behavior on the user's Unisoc device must be measured.
 
-## Install on the phone
+## Install
 
-1. Install **Termux from F-Droid**, not an old Play Store build: https://f-droid.org/packages/com.termux/
-2. Open Termux and run:
+1. Install Termux from F-Droid: https://f-droid.org/packages/com.termux/
+2. In Termux, run:
 
    ```sh
    pkg update -y
    pkg install -y git
    termux-setup-storage
-   ```
-
-3. Download this repository's script or copy `setup.sh` into Termux, then run:
-
-   ```sh
+   git clone https://github.com/siomsolo/lander-global-commerce-.git
+   cd lander-global-commerce-/android-worker
    bash setup.sh
    ```
 
-   The script downloads the 1.63 GB model, clones stable-diffusion.cpp and compiles its CPU-first `sd-server`. Compilation can take a long time and heat the phone; keep it ventilated, plugged in, and use parallelism 2. Stop if the phone becomes unusually hot.
+The setup script downloads/resumes the model, checks the exact file size and SHA-256, clones stable-diffusion.cpp, and compiles `sd-cli` with the CPU backend. It does not expose a network server. Keep the phone plugged in, ventilated, and Termux in the foreground for the first build and generation test. Stop if the phone becomes unusually hot.
 
-4. Start the engine:
+## First text-to-image test
 
-   ```sh
-   bash ~/lander-local-image/start-server.sh
-   ```
-
-5. Keep the first Termux session running. Open a second Termux session and check the local API:
+After setup:
 
 ```sh
-curl http://127.0.0.1:1234/v1/models
+python ~/lander-local-image/generate.py --prompt "premium studio product photograph of a ceramic coffee cup on a warm beige background, realistic commercial lighting, no text, no watermark" --size 384
 ```
 
-6. Generate a test image using the included helper:
+The PNG is saved to Android Downloads if storage permission was granted, otherwise to `~/lander-local-image/output`.
+
+## Product photo image-to-image test
 
 ```sh
-cd ~/lander-global-commerce-/android-worker
-python generate.py --prompt "premium studio product photograph of a ceramic coffee cup on a warm beige background, realistic commercial lighting, no text, no watermark" --size 384
+python ~/lander-local-image/generate.py --image ~/storage/downloads/product.jpg --prompt "premium studio advertising photograph of the exact same product, preserve its shape, packaging, label, logo and colors, place it on a warm beige studio background, realistic commercial lighting, no added text" --strength 0.20 --size 384
 ```
 
-The image is saved to Android Downloads if storage access was granted; otherwise it is saved under `~/lander-local-image/output`.
+Low strength is intended to preserve more of the source product, but the model can still alter logos, labels, packaging or details. The output must be inspected before any commercial use. If fidelity is poor, we should use the model for background/scene generation and composite the original product photo on top instead of claiming accurate image editing.
 
-For an image-to-image test using a real product photo:
+## After the first image succeeds
 
-```sh
-python generate.py --image ~/storage/downloads/product.jpg --prompt "premium studio advertising photo of the exact same product, preserve its shape, packaging, label, logo and colors, place it on a warm beige studio background, realistic commercial lighting, no added text" --strength 0.20 --size 384
-```
+Only then:
+1. Test one product reference image.
+2. Record generation time, peak memory if measurable, phone temperature and battery drain.
+3. Build a small local HTTP worker around the tested CLI.
+4. Add an authenticated task queue/relay so the Cloudflare Pages UI can submit jobs and receive outputs. The phone should poll the queue over outbound HTTPS; never expose the raw local engine to the public internet.
+5. Build the Cloudflare interface: product photo upload, product name, price, WhatsApp number, page language, one or two ad images, preview and downloadable self-contained HTML.
 
-The image-to-image strength is deliberately low to reduce changes to the product, but the model can still alter labels, logos or small details. Inspect every generated image before using it.
+## Important limitations
 
-## What is and is not built yet
-
-- [x] Lander no longer needs a cloud text-generation provider for the basic page copy.
-- [x] Lander can export a self-contained HTML landing page with embedded product/ad images and a WhatsApp CTA.
-- [x] Termux setup script downloads the selected local model and builds the local image server.
-- [ ] The setup script has not been run on the user's phone; compilation and model compatibility remain unverified on that exact chipset.
-- [ ] A secure remote job bridge from the public Lander site to the phone is not connected yet. Do not expose port 1234 publicly. The next integration needs an authenticated relay/queue and reconnect handling.
-- [ ] Android cannot guarantee a process stays alive 24/7. Battery optimization, heat, memory pressure, reboot and network changes can stop it. Termux wake lock helps but is not a guarantee.
-
-## Attribution
-
-If distributing the model or an app bundle, preserve the model's license and attribution requirements in the model card. The model is third-party content and is not owned by Lander.
+- The model is downloaded to the phone only when the user runs the Termux script. This repository does not remotely install software on Android.
+- The current milestone is local generation, not a 24/7 service.
+- Android may stop background tasks due to battery management, memory pressure, heat, reboot or network changes. No 24/7 guarantee.
+- One phone processes jobs sequentially; concurrent customer jobs will wait.
+- No Cloudflare Pages deployment, remote bridge, account system, tracking pixels, checkout, hosting or paid AI provider is included yet.
