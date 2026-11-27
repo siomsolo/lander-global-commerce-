@@ -62,6 +62,9 @@ function App(){
   const [market,setMarket]=useState('Morocco');
   const [pageLang,setPageLang]=useState('fr');
   const [generated,setGenerated]=useState(false);
+  const [generatedContent,setGeneratedContent]=useState(null);
+  const [generating,setGenerating]=useState(false);
+  const [generationError,setGenerationError]=useState('');
   const [menuOpen,setMenuOpen]=useState(false);
   const inputRef=useRef(null);
   const t=copy[lang];
@@ -69,10 +72,19 @@ function App(){
   const pageCopy=copy[pageLang] || copy.fr;
   const direction=rtl?'rtl':'ltr';
   const onFile=(file)=>{ if(!file)return; if(!file.type.startsWith('image/'))return; const reader=new FileReader(); reader.onload=()=>setImage(reader.result); reader.readAsDataURL(file); };
-  const title=product.trim() || t.sample;
+  const title=generatedContent?.title || product.trim() || t.sample;
   const stats=[{label:t.products,value:'12',icon:Package},{label:t.published,value:'8',icon:Globe2},{label:t.ordersCount,value:'36',icon:ShoppingBag}];
   const nav=[{id:'workspace',label:t.nav,icon:LayoutTemplate},{id:'pages',label:t.projects,icon:Globe2},{id:'templates',label:t.templates,icon:Palette},{id:'orders',label:t.orders,icon:ShoppingBag},{id:'settings',label:t.settings,icon:Settings2}];
-  const create=()=>{setGenerated(true);setActive('workspace');};
+  const create=async()=>{
+    setGenerating(true);setGenerationError('');
+    try{
+      const response=await fetch('/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({productName:product,market,language:pageLang,imageData:image})});
+      const payload=await response.json();
+      if(!response.ok) throw new Error(payload.message || 'Generation failed. Check Gemini configuration.');
+      setGeneratedContent(payload.content);setGenerated(true);setActive('workspace');
+    }catch(error){setGenerationError(error.message || 'Could not generate content.');}
+    finally{setGenerating(false);}
+  };
   const copyLink=()=>{navigator.clipboard?.writeText('https://lander.example/p/'+(product.toLowerCase().replace(/[^a-z0-9]+/g,'-')||'my-product'));};
   return <div className="app" dir={direction}>
     <aside className={'sidebar '+(menuOpen?'open':'')}>
@@ -93,10 +105,10 @@ function App(){
               {image?<><img src={image} alt="Product upload"/><button className="remove-image" onClick={e=>{e.stopPropagation();setImage('')}}><Trash2 size={15}/></button></>:<><div className="upload-icon"><UploadCloud size={24}/></div><strong>{t.upload}</strong><span>{t.uploadSub}</span><button className="browse" type="button">{t.browse}</button></>}
             </div>
             <div className="form-grid"><label>{t.productName}<input value={product} onChange={e=>setProduct(e.target.value)} placeholder={t.productPlaceholder}/></label><label>{t.market}<select value={market} onChange={e=>setMarket(e.target.value)}><option>Morocco</option><option>Saudi Arabia</option><option>United Arab Emirates</option><option>France</option><option>Senegal</option><option>Ivory Coast</option><option>Global</option></select></label><label className="full">{t.language}<select value={pageLang} onChange={e=>setPageLang(e.target.value)}><option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option></select></label></div>
-            <button className="generate" onClick={create} disabled={!image&&!product.trim()}><Sparkles size={17}/>{t.generate}<ArrowUpRight size={17}/></button><div className="privacy-note"><Check size={13}/> Your product data stays in your workspace.</div>
+            <button className="generate" onClick={create} disabled={generating||(!image&&!product.trim())}><Sparkles size={17}/>{generating?'Generating…':t.generate}<ArrowUpRight size={17}/></button>{generationError&&<div className="generation-error" role="alert">{generationError}</div>}<div className="privacy-note"><Check size={13}/> Your product data stays in your workspace.</div>
           </div>
           <div className="preview-panel"><div className="preview-top"><div><span className="step">02 — YOUR STOREFRONT</span><h2>{t.preview}</h2></div><div className="device-switch"><Smartphone size={16}/></div></div>
-            <div className="store-preview"><div className="store-nav"><div className="mini-logo">your<span>store.</span></div><div className="mini-menu">Home　 Shop　 Contact</div><ShoppingBag size={16}/></div><div className="store-hero"><div className="store-image">{image?<img src={image} alt={title}/>:<div className="placeholder-art"><Package size={46}/><span>{t.noImage}</span></div>}</div><div className="store-copy"><span className="mini-tag">NEW COLLECTION</span><h3>{generated?title:t.headline}</h3><p>{t.description}</p><div className="price-line"><strong>$29.00</strong><del>$39.00</del><span>-25%</span></div><button className="order-button">{t.order}<ArrowUpRight size={14}/></button><div className="cod-note"><Check size={12}/>{t.cod}</div></div></div><div className="benefit-row"><div><Check size={13}/>{t.benefit1}</div><div><Check size={13}/>{t.benefit2}</div><div><Check size={13}/>{t.benefit3}</div></div><div className="mini-faq"><strong>{t.faq}</strong><span>{t.faqA}<Plus size={13}/></span><span>{t.faqB}<Plus size={13}/></span></div></div>
+            <div className="store-preview"><div className="store-nav"><div className="mini-logo">your<span>store.</span></div><div className="mini-menu">Home　 Shop　 Contact</div><ShoppingBag size={16}/></div><div className="store-hero"><div className="store-image">{image?<img src={image} alt={title}/>:<div className="placeholder-art"><Package size={46}/><span>{t.noImage}</span></div>}</div><div className="store-copy"><span className="mini-tag">NEW COLLECTION</span><h3>{generatedContent?.headline || (generated?title:t.headline)}</h3><p>{generatedContent?.description || t.description}</p><div className="price-line"><strong>$29.00</strong><del>$39.00</del><span>-25%</span></div><button className="order-button">{t.order}<ArrowUpRight size={14}/></button><div className="cod-note"><Check size={12}/>{t.cod}</div></div></div><div className="benefit-row">{(generatedContent?.benefits?.length?generatedContent.benefits:[t.benefit1,t.benefit2,t.benefit3]).map((benefit,i)=><div key={i}><Check size={13}/>{benefit}</div>)}</div><div className="mini-faq"><strong>{t.faq}</strong>{(generatedContent?.faq?.length?generatedContent.faq:[{question:t.faqA},{question:t.faqB}]).map((item,i)=><span key={i}>{item.question}<Plus size={13}/></span>)}</div></div>
             <div className="preview-footer"><span><span className="live-dot"></span> {generated?t.ready:t.readySub}</span><button onClick={copyLink}><Copy size={14}/>{t.copyLink}</button></div>
           </div>
         </section>
