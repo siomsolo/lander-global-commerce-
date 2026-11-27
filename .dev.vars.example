@@ -1,0 +1,14 @@
+# Gemini API — server-side only (Cloudflare Pages Functions secret/variable)
+# Add one or more keys from Google AI Studio. JSON array or comma/newline-separated.
+# IMPORTANT: keys from the same Google Cloud project share that project's quota.
+GEMINI_API_KEYS=["YOUR_GEMINI_API_KEY_1","YOUR_GEMINI_API_KEY_2"]
+GEMINI_MODEL=gemini-2.5-flash-lite
+# Optional starting offset for key rotation; not a quota multiplier.
+GEMINI_KEY_START=0
+
+# Supabase — configure only after creating a dedicated Lander project
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+
+# Public app origin after Cloudflare Pages deployment
+VITE_APP_URL=
