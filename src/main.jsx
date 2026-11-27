@@ -71,7 +71,7 @@ function App(){
   const rtl=lang==='ar';
   const pageCopy=copy[pageLang] || copy.fr;
   const direction=rtl?'rtl':'ltr';
-  const onFile=(file)=>{ if(!file)return; if(!file.type.startsWith('image/'))return; const reader=new FileReader(); reader.onload=()=>setImage(reader.result); reader.readAsDataURL(file); };
+  const onFile=(file)=>{ if(!file)return; if(!file.type.startsWith('image/'))return; if(file.size>5*1024*1024){setGenerationError('Image must be 5 MB or smaller for AI generation.');return;} setGenerationError(''); const reader=new FileReader(); reader.onload=()=>setImage(reader.result); reader.readAsDataURL(file); };
   const title=generatedContent?.title || product.trim() || t.sample;
   const stats=[{label:t.products,value:'12',icon:Package},{label:t.published,value:'8',icon:Globe2},{label:t.ordersCount,value:'36',icon:ShoppingBag}];
   const nav=[{id:'workspace',label:t.nav,icon:LayoutTemplate},{id:'pages',label:t.projects,icon:Globe2},{id:'templates',label:t.templates,icon:Palette},{id:'orders',label:t.orders,icon:ShoppingBag},{id:'settings',label:t.settings,icon:Settings2}];
