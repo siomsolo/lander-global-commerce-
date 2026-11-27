@@ -14,11 +14,14 @@ mkdir -p "$MODEL_DIR"
 pkg update -y
 pkg install -y git cmake ninja clang make curl
 
-if [ ! -f "$MODEL" ]; then
-  echo "Downloading the 1.63 GB Q4 model..."
-  curl -L --fail --retry 4 --retry-delay 3 "$MODEL_URL" -o "$MODEL"
+MODEL_BYTES=1630000000
+CURRENT_BYTES=0
+[ -f "$MODEL" ] && CURRENT_BYTES=$(stat -c%s "$MODEL" 2>/dev/null || wc -c < "$MODEL")
+if [ "$CURRENT_BYTES" -lt "$MODEL_BYTES" ]; then
+  echo "Downloading/resuming the 1.63 GB Q4 model..."
+  curl -L --fail --retry 5 --retry-all-errors --retry-delay 3 --continue-at - "$MODEL_URL" -o "$MODEL"
 else
-  echo "Model already downloaded; keeping existing file."
+  echo "Model file is already present; keeping existing file."
 fi
 
 if [ ! -d "$SRC_DIR/.git" ]; then
@@ -33,7 +36,8 @@ cmake -S "$SRC_DIR" -B "$SRC_DIR/build-lander" -G Ninja \
   -DSD_BUILD_EXAMPLES=ON \
   -DSD_SERVER_BUILD_FRONTEND=OFF \
   -DSD_WEBP=OFF \
-  -DSD_WEBM=OFF
+  -DSD_WEBM=OFF \\
+  -DGGML_OPENMP=OFF
 
 cmake --build "$SRC_DIR/build-lander" --target sd-server --parallel 2
 
