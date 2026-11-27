@@ -37,26 +37,28 @@ The model is under CreativeML Open RAIL-M. Commercial use is possible subject to
    bash ~/lander-local-image/start-server.sh
    ```
 
-5. Open `http://127.0.0.1:1234` on the same phone. The server is intentionally bound to localhost and is not exposed to the public internet.
-
-## First smoke test
-
-With the server running, open a second Termux session and run:
+5. Keep the first Termux session running. Open a second Termux session and check the local API:
 
 ```sh
 curl http://127.0.0.1:1234/v1/models
 ```
 
-Then test one small image:
+6. Generate a test image using the included helper:
 
 ```sh
-curl -X POST http://127.0.0.1:1234/v1/images/generations \
-  -H 'Content-Type: application/json' \
-  -d '{"prompt":"premium studio product photograph of a simple ceramic coffee cup on a warm beige background, realistic commercial lighting, no text, no watermark","n":1,"size":"384x384","output_format":"png"}' \
-  -o response.json
+cd ~/lander-global-commerce-/android-worker
+python generate.py --prompt "premium studio product photograph of a ceramic coffee cup on a warm beige background, realistic commercial lighting, no text, no watermark" --size 384
 ```
 
-The server returns JSON with a base64 image. This is a basic connectivity smoke test; decode `data[0].b64_json` to inspect the actual image. Do not assume the image is suitable until visually checked.
+The image is saved to Android Downloads if storage access was granted; otherwise it is saved under `~/lander-local-image/output`.
+
+For an image-to-image test using a real product photo:
+
+```sh
+python generate.py --image ~/storage/downloads/product.jpg --prompt "premium studio advertising photo of the exact same product, preserve its shape, packaging, label, logo and colors, place it on a warm beige studio background, realistic commercial lighting, no added text" --strength 0.20 --size 384
+```
+
+The image-to-image strength is deliberately low to reduce changes to the product, but the model can still alter labels, logos or small details. Inspect every generated image before using it.
 
 ## What is and is not built yet
 
